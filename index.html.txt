@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>2027 万事顺意</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#050505;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei"}
+  canvas{display:block;width:100%;height:100%}
+  .tip{position:fixed;left:0;right:0;bottom:16px;text-align:center;color:rgba(255,255,255,.4);font-size:12px;letter-spacing:1px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="tip">点击屏幕放烟花 · 2027 万事顺意</div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+let W,H,DPR;
+function rs(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=cv.width=innerWidth*DPR;
+  H=cv.height=innerHeight*DPR;
+  cv.style.width=innerWidth+'px';
+  cv.style.height=innerHeight+'px';
+}
+rs();addEventListener('resize',rs);
+
+/* ===== 点阵“7”（和截图同款）===== */
+const g7=[
+  "1111111",
+  "0000011",
+  "0000110",
+  "0001100",
+  "0011000",
+  "0110000",
+  "1100000",
+  "1100000"
+];
+function draw7(cx,cy,s){
+  x.save();x.translate(cx,cy);
+  for(let r=0;r<g7.length;r++)
+    for(let c=0;c<g7[r].length;c++)
+      if(g7[r][c]==='1'){
+        x.beginPath();
+        x.arc((c-3)*s,(r-3.5)*s,s*0.3,0,Math.PI*2);
+        x.fillStyle='rgba(255,255,255,.92)';
+        x.fill();
+      }
+  x.restore();
+}
+
+/* ===== 地面光栅 ===== */
+function grid(t){
+  x.save();x.translate(W/2,H*0.72);
+  const rows=14,cols=26,gap=18*DPR;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const px=(c-cols/2)*gap, py=r*gap*0.72, sc=(r/rows)*1.6;
+      const a=Math.max(0,.5-r/rows*0.035)*(0.6+0.4*Math.sin(t*0.002+r*0.3+c*0.2));
+      x.beginPath();x.arc(px,py,1.2*DPR*sc,0,Math.PI*2);
+      x.fillStyle=`rgba(220,235,180,${a})`;
+      x.fill();
+    }
+  }
+  x.restore();
+}
+
+/* ===== 烟花粒子 ===== */
+let ps=[],rk=[];
+class P{
+  constructor(x,y,vx,vy,c,l){this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.c=c;this.l=l;this.ml=l;this.r=Math.random()*1.6*DPR+1;}
+  u(){this.x+=this.vx;this.y+=this.vy;this.vy+=0.025*DPR;this.vx*=0.992;this.vy*=0.992;this.l--;}
+  d(){x.beginPath();x.arc(this.x,this.y,this.r,0,Math.PI*2);x.fillStyle=`rgba(${this.c},${this.l/this.ml})`;x.fill();}
+}
+function boom(cx,cy,c){
+  for(let i=0;i<70;i++){
+    const a=Math.PI*2*i/70+Math.random()*0.2, sp=Math.random()*4*DPR+2*DPR;
+    ps.push(new P(cx,cy,Math.cos(a)*sp,Math.sin(a)*sp,c,50+Math.random()*30));
+  }
+}
+function launch(){
+  rk.push({x:Math.random()*W*0.7+W*0.15,y:H,vy:-6*DPR-Math.random()*3*DPR,c:`${200+Math.random()*55|0},220,255`});
+}
+setInterval(()=>{if(Math.random()<0.7)launch();},900);
+
+function tap(cx,cy){launch();setTimeout(()=>boom(cx,cy,"255,220,120"),450);}
+addEventListener('click',e=>tap(e.clientX*DPR,e.clientY*DPR));
+addEventListener('touchstart',e=>{const t=e.touches[0];tap(t.clientX*DPR,t.clientY*DPR);},{passive:true});
+
+/* ===== 主循环 ===== */
+function loop(t){
+  x.clearRect(0,0,W,H);
+  const g=x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#050505');g.addColorStop(1,'#111');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+
+  grid(t);
+  draw7(W/2,H*0.42,Math.min(W,H)*0.035);
+
+  for(let i=rk.length-1;i>=0;i--){
+    const r=rk[i];r.y+=r.vy;r.vy+=0.04*DPR;
+    x.beginPath();x.arc(r.x,r.y,2*DPR,0,Math.PI*2);
+    x.fillStyle=`rgba(${r.c},.9)`;x.fill();
+    if(r.vy>=-1){boom(r.x,r.y,r.c);rk.splice(i,1);}
+  }
+  for(let i=ps.length-1;i>=0;i--){
+    const p=ps[i];p.u();p.d();
+    if(p.l<=0)ps.splice(i,1);
+  }
+  requestAnimationFrame(loop);
+}
+loop(0);
+</script>
+</body>
+</html>
